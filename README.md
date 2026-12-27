@@ -30,8 +30,5 @@
 
 <p align="center"><img src="assets/summary-cards/2-most-commit-language.svg" width="340" alt="Most Commit Language: language categories represented in public commit history; this is not code volume or complete activity history. Values reflect the most recent successful refresh."> <img src="assets/summary-cards/4-productive-time.svg" width="340" alt="Productive Time: hourly commits over the trailing year grouped in America/Los_Angeles. Values reflect the most recent successful refresh."></p>
 
-<h2 align="center">Projects</h2>
-<p align="center"><a href="https://dxnnystyles.github.io/browser-chess/"><img src="assets/browser-chess-launcher.svg" width="720" alt="Dead Pixel Club presents Browser Chess, a same-device, two-player game. Open the live game."></a><br><a href="https://github.com/dxnnystyles/browser-chess">Browser Chess Source</a></p>
-
 <h2 align="center">Music / Other</h2>
 <p align="center"><a href="https://open.spotify.com/album/0aLqVmlz4ytvJRcGKW8q4D"><img src="assets/music/slappywax-cover.jpg" width="320" alt="Authentic cover artwork for slappywax by Danny Styles."><br>Danny Styles - slappywax</a></p>
