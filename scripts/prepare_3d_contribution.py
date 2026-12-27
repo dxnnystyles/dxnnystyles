@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from datetime import date
+from datetime import date, timedelta
 import hashlib
 import json
 from pathlib import Path
@@ -68,26 +68,43 @@ def format_day(value: date) -> str:
     return f"{value.strftime('%B')} {value.day}, {value.year}"
 
 
-def one_year_before(value: date) -> date:
-    try:
-        return value.replace(year=value.year - 1)
-    except ValueError:
-        return value.replace(year=value.year - 1, month=2, day=28)
+def calendar_start(end: date) -> date:
+    # GitHub's default contribution calendar covers 365 days, then includes
+    # earlier days back to Sunday to complete the first calendar week.
+    start = end - timedelta(days=364)
+    return start - timedelta(days=(start.weekday() + 1) % 7)
 
 
 def expected_calendar_cells(end: date) -> int:
-    start = one_year_before(end)
-    # GitHub starts the calendar on Sunday and includes leading cells before
-    # the exact `from` boundary to preserve its week alignment.
-    leading_alignment_days = (start.weekday() + 1) % 7
-    return (end - start).days + 1 + leading_alignment_days
+    return (end - calendar_start(end)).days + 1
+
+
+def validate_calendar_period(raw: bytes, end: date) -> date:
+    root = ET.fromstring(raw)
+    periods = [
+        (node.text or "").strip()
+        for node in root.iter(f"{TAG}text")
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2} / \d{4}-\d{2}-\d{2}", (node.text or "").strip())
+    ]
+    if len(periods) != 1:
+        raise ValueError("3D SVG must contain exactly one calendar date range")
+    first, last = (date.fromisoformat(part) for part in periods[0].split(" / "))
+    if (first, last) != (calendar_start(end), end):
+        raise ValueError(f"3D SVG calendar range {first} through {last} does not match the expected GitHub window")
+    cells = [
+        node for node in root.iter(f"{TAG}rect")
+        if re.fullmatch(r"cont-top-[0-4]", node.get("class", ""))
+    ]
+    if len(cells) != (last - first).days + 1:
+        raise ValueError("3D calendar cell count does not match its displayed date range")
+    return first
 
 
 def readme_alt(start: date, end: date) -> str:
     return (
         "Neon Ember three-dimensional Night View of dxnnystyles public GitHub contributions "
-        f"for GitHub's rolling one-year window from {format_day(start)} through {format_day(end)} UTC. "
-        f"Week alignment can include adjacent inactive boundary cells. Snapshot updated {format_day(end)} UTC; not real time."
+        f"from {format_day(start)} through {format_day(end)} UTC. "
+        f"Snapshot updated {format_day(end)} UTC; not real time."
     )
 
 
@@ -109,28 +126,16 @@ def validate_snapshot(directory: Path) -> tuple[date, date, bytes]:
         raise ValueError(f"invalid 3D refresh artifact: {error}") from error
     if names != {ASSET_NAME, "snapshot.json"}:
         raise ValueError("3D refresh artifact must contain exactly the SVG and snapshot metadata")
-    if set(metadata) != {"version", "start_date", "end_date", "sha256"} or metadata["version"] != 1:
+    if set(metadata) != {"version", "start_date", "end_date", "sha256"} or metadata["version"] != 2:
         raise ValueError("3D snapshot metadata has an unexpected schema")
     try:
         start = date.fromisoformat(metadata["start_date"])
         end = date.fromisoformat(metadata["end_date"])
     except (TypeError, ValueError) as error:
         raise ValueError("3D snapshot metadata contains invalid UTC dates") from error
-    if start != one_year_before(end):
-        raise ValueError("3D snapshot range must match GitHub's rolling one-year query")
     raw = validate_svg(directory / ASSET_NAME)
-    root = ET.fromstring(raw)
-    day_faces = [
-        node for node in root.iter(f"{TAG}rect")
-        if re.fullmatch(r"cont-top-[0-4]", node.get("class", ""))
-    ]
-    if len(day_faces) != expected_calendar_cells(end):
-        raise ValueError(
-            "3D calendar cell count does not match the rolling-year window and GitHub's leading week alignment"
-        )
-    leading_alignment_days = (start.weekday() + 1) % 7
-    if any(node.get("class") != "cont-top-0" for node in day_faces[:leading_alignment_days]):
-        raise ValueError("GitHub week-alignment cells before the rolling-year start must remain inactive")
+    if start != validate_calendar_period(raw, end):
+        raise ValueError("3D snapshot range must match the GitHub calendar")
     if hashlib.sha256(raw).hexdigest() != metadata["sha256"]:
         raise ValueError("3D SVG integrity hash does not match the transferred metadata")
     return start, end, raw
@@ -138,24 +143,11 @@ def validate_snapshot(directory: Path) -> tuple[date, date, bytes]:
 
 def prepare(source: Path, output: Path, end: date) -> None:
     raw = validate_svg(source)
-    root = ET.fromstring(raw)
-    day_faces = [
-        node for node in root.iter(f"{TAG}rect")
-        if re.fullmatch(r"cont-top-[0-4]", node.get("class", ""))
-    ]
-    expected_cells = expected_calendar_cells(end)
-    if len(day_faces) != expected_cells:
-        raise ValueError(
-            f"expected {expected_cells} contribution days for this UTC window including GitHub week alignment; found {len(day_faces)}"
-        )
-    start = one_year_before(end)
-    leading_alignment_days = (start.weekday() + 1) % 7
-    if any(node.get("class") != "cont-top-0" for node in day_faces[:leading_alignment_days]):
-        raise ValueError("GitHub week-alignment cells before the rolling-year start must remain inactive")
+    start = validate_calendar_period(raw, end)
     output.mkdir(parents=True, exist_ok=False)
     (output / ASSET_NAME).write_bytes(raw)
     metadata = {
-        "version": 1,
+        "version": 2,
         "start_date": start.isoformat(),
         "end_date": end.isoformat(),
         "sha256": hashlib.sha256(raw).hexdigest(),

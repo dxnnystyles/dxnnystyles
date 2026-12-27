@@ -14,8 +14,6 @@ from summary_card_date import extract_date_line
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_URLS = {
-    "https://dxnnystyles.github.io/browser-chess/",
-    "https://github.com/dxnnystyles/browser-chess",
     "https://open.spotify.com/album/0aLqVmlz4ytvJRcGKW8q4D",
 }
 TECH = ("swift", "python", "shell", "javascript", "html", "css", "typescript", "nodejs", "vite", "react", "nextjs", "astro", "supabase")
@@ -32,7 +30,7 @@ GRID_ASSETS = {
     for theme in ("dark", "light")
 }
 ASSETS = {
-    "assets/browser-chess-launcher.svg", "assets/music/slappywax-cover.jpg",
+     "assets/browser-chess-launcher.svg", "assets/music/slappywax-cover.jpg",
     "assets/hoops/hoops-profile-dark-panel.svg", "assets/hoops/hoops.svg",
     "assets/hoops/hoops-dark.svg", "assets/3d/profile-night-view.svg",
     *(f"assets/summary-cards/{name}.svg" for name in (
@@ -88,7 +86,21 @@ def main() -> None:
         r'<img src="assets/3d/profile-night-view\.svg" width="640" alt="Neon Ember three-dimensional Night View of dxnnystyles public GitHub contributions for GitHub\'s rolling one-year window from ([^"]+) through ([^"]+) UTC\. Week alignment can include adjacent inactive boundary cells\. Snapshot updated ([^"]+) UTC; not real time\."',
         readme,
     )
-    if graph_match:
+    calendar_match = re.search(
+        r'<img src="assets/3d/profile-night-view\.svg" width="640" alt="Neon Ember three-dimensional Night View of dxnnystyles public GitHub contributions from ([^"]+) through ([^"]+) UTC\. Snapshot updated ([^"]+) UTC; not real time\.">',
+        readme,
+    )
+    if calendar_match:
+        from prepare_3d_contribution import calendar_start
+        try:
+            start, end, snapshot = (
+                datetime.strptime(value, "%B %d, %Y").date() for value in calendar_match.groups()
+            )
+        except ValueError:
+            fail("the 3D graph description must use valid calendar dates")
+        if start != calendar_start(end) or snapshot != end:
+            fail("the 3D graph description must match the GitHub calendar range")
+    elif graph_match:
         try:
             graph_start = datetime.strptime(graph_match.group(1), "%B %d, %Y").date()
             graph_end = datetime.strptime(graph_match.group(2), "%B %d, %Y").date()
@@ -119,15 +131,14 @@ def main() -> None:
         ("h2", "Web"),
         ("h2", "GitHub Activity"),
         ("h2", "Stats"),
-        ("h2", "Projects"),
         ("h2", "Music / Other"),
     ]
-    if headings != expected_headings or len(re.findall(r"<h[2-6]\b", readme, flags=re.IGNORECASE)) != 6:
-        fail("the six approved centered section headings, in order and with consistent markup, are required")
+    if headings != expected_headings or len(re.findall(r"<h[2-6]\b", readme, flags=re.IGNORECASE)) != 5:
+        fail("the five approved centered section headings, in order and with consistent markup, are required")
     if readme.count("assets/hoops/hoops-profile-dark-panel.svg") != 1: fail("fixed dark Hoops panel is not the single displayed Hoops asset")
     if "Danny Styles - slappywax" not in readme or readme.count("https://open.spotify.com/album/0aLqVmlz4ytvJRcGKW8q4D") != 1:
         fail("exact slappywax wording/link is missing or duplicated")
-    if "Browser Chess Source" not in readme or "Open the live game" not in readme: fail("approved game links are missing")
+    if "browser-chess" in readme.casefold() or "Browser Chess Source" in readme: fail("unfinished Browser Chess must not be displayed")
     if any(term in readme.casefold() for term in ("@aaronsanchez2000", "spotify.com/embed", "<iframe", "chess.com", "trophy", "linktree", "ds-site", "lowlighter")):
         fail("README contains an unapproved identity, integration, or destination")
     parser=Markup(); parser.feed(readme)
@@ -135,12 +146,12 @@ def main() -> None:
     if not any(paired.issubset(set(group)) for group in parser.paragraph_images): fail("Stats and Repositories per Language must share one inline responsive paragraph")
     second_pair={"assets/summary-cards/2-most-commit-language.svg", "assets/summary-cards/4-productive-time.svg"}
     if not any(second_pair.issubset(set(group)) for group in parser.paragraph_images): fail("Most Commit Language and Productive Time must share one inline responsive paragraph")
-    if len(parser.images) != 22: fail(f"expected 13 technology badges and nine other images; found {len(parser.images)}")
+    if len(parser.images) != 21: fail(f"expected 13 technology badges and eight other images; found {len(parser.images)}")
     if any(not (image.get("alt") or "").strip() for image in parser.images): fail("an image is missing alternative text")
     image_paths={image.get("src", "").split("#",1)[0] for image in parser.images}
     source_paths={source.get("srcset", "").split("#",1)[0] for source in parser.sources}
     references=image_paths|source_paths
-    expected_references=ASSETS-{"assets/hoops/hoops.svg", "assets/hoops/hoops-dark.svg"}
+    expected_references=ASSETS-{"assets/hoops/hoops.svg", "assets/hoops/hoops-dark.svg", "assets/browser-chess-launcher.svg"}
     if references != expected_references: fail(f"README asset references differ: {sorted(references ^ expected_references)}")
     if parser.sources or "<picture" in readme.casefold(): fail("technology badges must not use responsive picture selection")
     if any(path in readme for path in GRID_ASSETS): fail("superseded technology-grid assets must not be referenced by the README")
@@ -155,7 +166,7 @@ def main() -> None:
     if any(position<0 for position in positions) or positions!=sorted(positions):
         fail("technology categories, subgroups, and spoken-language labels are missing or out of order")
     if readme.count('align="center"') < 8: fail("identity, technology labels, and widget rows must remain centered")
-    anchors=("assets/summary-cards/0-profile-details.svg","assets/hoops/hoops-profile-dark-panel.svg","assets/3d/profile-night-view.svg","assets/summary-cards/3-stats.svg","assets/summary-cards/2-most-commit-language.svg","assets/browser-chess-launcher.svg","assets/music/slappywax-cover.jpg")
+    anchors=("assets/summary-cards/0-profile-details.svg","assets/hoops/hoops-profile-dark-panel.svg","assets/3d/profile-night-view.svg","assets/summary-cards/3-stats.svg","assets/summary-cards/2-most-commit-language.svg","assets/music/slappywax-cover.jpg")
     positions=[readme.find(anchor) for anchor in anchors]
     if any(position<0 for position in positions) or positions!=sorted(positions):
         fail("Profile Details must precede Hoops, with the five-card set after Hoops and Neon Ember")
@@ -249,6 +260,6 @@ def main() -> None:
     for old in ("assets/stats/github-public-stats.svg", "assets/stats/repository-languages.svg", "assets/activity/public-events-sample.svg"):
         if (ROOT/old).exists(): fail(f"replaced legacy widget asset remains: {old}")
     date_status = f"refresh date {refresh_date[0]}" if refresh_date else "refresh date awaits first successful publication"
-    print(f"PASS: centered composition; vertical text-and-badge technology groups; {len(TECH)} labeled technologies; five unified public-data cards; {date_status}; chess/music destinations; {len(parser.images)} accessible images; {len(actual)} allowed files.")
+    print(f"PASS: centered composition; vertical text-and-badge technology groups; {len(TECH)} labeled technologies; five unified public-data cards; {date_status}; music destination; {len(parser.images)} accessible images; {len(actual)} allowed files.")
 
 if __name__ == "__main__": main()
