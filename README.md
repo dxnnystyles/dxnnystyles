@@ -23,7 +23,7 @@
 
 <p align="center"><img src="assets/hoops/hoops-profile-dark-panel.svg" width="720" alt="Hoops animation of public GitHub contribution activity for dxnnystyles, shown on a fixed charcoal panel."></p>
 
-<p align="center"><img src="assets/3d/profile-night-view.svg" width="640" alt="Neon Ember three-dimensional Night View of dxnnystyles public GitHub contributions from December 28, 2025 through December 27, 2026 UTC. Snapshot updated December 27, 2026 UTC; not real time."></p>
+<p align="center"><img src="assets/3d/profile-night-view.svg" width="640" alt="Neon Ember three-dimensional Night View of dxnnystyles public GitHub contributions from December 28, 2025 through December 28, 2026 UTC. Snapshot updated December 28, 2026 UTC; not real time."></p>
 
 <h2 align="center">Stats</h2>
 <p align="center"><img src="assets/summary-cards/3-stats.svg" width="340" alt="GitHub Stats: public stars, commits, pull requests, issues, and repositories contributed to. Values reflect the most recent successful refresh."> <img src="assets/summary-cards/1-repos-per-language.svg" width="340" alt="Repositories per Language: language categories across public repositories. Values reflect the most recent successful refresh."></p>
